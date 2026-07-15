@@ -1,0 +1,255 @@
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { FaUser, FaEnvelope, FaPhone, FaBuilding, FaCommentDots, FaWhatsapp } from "react-icons/fa";
+
+interface Service {
+  id: string;
+  name: string;
+  category: string;
+}
+
+const Contact = () => {
+  const [searchParams] = useSearchParams();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [services, setServices] = useState<Service[]>([]);
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    company: "",
+    service: searchParams.get("service") || "",
+    message: "",
+  });
+
+  useEffect(() => {
+    loadServices();
+  }, []);
+
+  const loadServices = async () => {
+    const { data, error } = await supabase
+      .from("services")
+      .select("id, name, category")
+      .eq("active", true)
+      .order("category", { ascending: true });
+
+    if (!error && data) {
+      setServices(data);
+    }
+  };
+
+  const validateForm = () => {
+    if (!formData.name.trim()) {
+      toast({ title: "Error", description: "Please enter your name", variant: "destructive" });
+      return false;
+    }
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      toast({ title: "Error", description: "Please enter a valid email address", variant: "destructive" });
+      return false;
+    }
+    if (!formData.phone.trim()) {
+      toast({ title: "Error", description: "Please enter your phone number", variant: "destructive" });
+      return false;
+    }
+    if (!formData.service) {
+      toast({ title: "Error", description: "Please select a service", variant: "destructive" });
+      return false;
+    }
+    if (!formData.message.trim()) {
+      toast({ title: "Error", description: "Please enter a message", variant: "destructive" });
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!validateForm()) return;
+
+    setLoading(true);
+
+    // Build WhatsApp message
+    const message = `*New Service Inquiry from BrainSA Website*
+
+*Name:* ${formData.name}
+*Email:* ${formData.email}
+*Phone:* ${formData.phone}
+*Company:* ${formData.company || "Not provided"}
+*Service:* ${formData.service}
+
+*Message:*
+${formData.message}`;
+
+    const encodedMessage = encodeURIComponent(message);
+    const whatsappUrl = `https://wa.me/27836164934?text=${encodedMessage}`;
+
+    // Show success toast
+    toast({
+      title: "Redirecting to WhatsApp",
+      description: "Opening WhatsApp with your message...",
+    });
+
+    // Small delay for user feedback
+    setTimeout(() => {
+      window.open(whatsappUrl, "_blank");
+      setLoading(false);
+    }, 500);
+  };
+
+  return (
+    <div className="min-h-screen">
+      <Header />
+      <main className="py-16 md:py-24 bg-medical-light">
+        <div className="container mx-auto px-4 max-w-3xl">
+          <div className="text-center mb-12 animate-fade-in">
+            <h1 className="text-4xl md:text-5xl font-bold mb-4">Get in Touch</h1>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+              Fill out the form below and we'll connect you directly via WhatsApp
+            </p>
+            <div className="w-20 h-1 bg-gradient-to-r from-medical-teal to-medical-cyan mx-auto mt-4" />
+          </div>
+
+          <Card className="shadow-[var(--shadow-medical)] animate-slide-up">
+            <CardHeader>
+              <CardTitle className="text-2xl flex items-center gap-2">
+                <FaWhatsapp className="text-medical-teal" />
+                Contact Form
+              </CardTitle>
+              <CardDescription>
+                Your information will be sent directly to our WhatsApp for immediate assistance
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="flex items-center gap-2">
+                    <FaUser className="text-medical-teal" />
+                    Full Name *
+                  </Label>
+                  <Input
+                    id="name"
+                    placeholder="John Doe"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    maxLength={100}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="flex items-center gap-2">
+                    <FaEnvelope className="text-medical-teal" />
+                    Email Address *
+                  </Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="john@example.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    maxLength={255}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="flex items-center gap-2">
+                    <FaPhone className="text-medical-teal" />
+                    Phone Number *
+                  </Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    placeholder="+27 123 456 789"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    maxLength={20}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="company" className="flex items-center gap-2">
+                    <FaBuilding className="text-medical-teal" />
+                    Company / Organization
+                  </Label>
+                  <Input
+                    id="company"
+                    placeholder="Your company name (optional)"
+                    value={formData.company}
+                    onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                    maxLength={100}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="service" className="flex items-center gap-2">
+                    <FaCommentDots className="text-medical-teal" />
+                    Service Selection *
+                  </Label>
+                  <Select
+                    value={formData.service}
+                    onValueChange={(value) => setFormData({ ...formData, service: value })}
+                    required
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a service" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {services.map((service) => (
+                        <SelectItem key={service.id} value={service.name}>
+                          {service.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="message" className="flex items-center gap-2">
+                    <FaCommentDots className="text-medical-teal" />
+                    Message *
+                  </Label>
+                  <Textarea
+                    id="message"
+                    placeholder="Tell us how we can help you..."
+                    value={formData.message}
+                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                    rows={5}
+                    maxLength={1000}
+                    required
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-medical-teal to-medical-cyan hover:shadow-[var(--shadow-hover)] transition-all duration-300"
+                  size="lg"
+                  disabled={loading}
+                >
+                  <FaWhatsapp className="mr-2 h-5 w-5" />
+                  {loading ? "Preparing..." : "Send via WhatsApp"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default Contact;
